@@ -205,8 +205,13 @@ func (c *Controller) ListGroupPolicies(w http.ResponseWriter, r *http.Request, g
 	writeResponse(w, http.StatusOK, response)
 }
 
-func (c *Controller) DetachPolicyFromGroup(w http.ResponseWriter, _ *http.Request, _, _ string) {
-	writeError(w, http.StatusNotImplemented, "Not implemented")
+func (c *Controller) DetachPolicyFromGroup(w http.ResponseWriter, r *http.Request, groupId string, policyId string) {
+	ctx := r.Context()
+	err := c.Auth.DetachPolicyFromGroup(ctx, policyId, groupId)
+	if c.handleAPIError(w, err) {
+		return
+	}
+	writeError(w, http.StatusNoContent, "Not implemented")
 }
 
 func (c *Controller) AttachPolicyToGroup(w http.ResponseWriter, r *http.Request, groupID, policyID string) {
@@ -218,8 +223,28 @@ func (c *Controller) AttachPolicyToGroup(w http.ResponseWriter, r *http.Request,
 	writeResponse(w, http.StatusCreated, nil)
 }
 
-func (c *Controller) ListPolicies(w http.ResponseWriter, _ *http.Request, _ apigen.ListPoliciesParams) {
-	writeError(w, http.StatusNotImplemented, "Not implemented")
+func (c *Controller) ListPolicies(w http.ResponseWriter, r *http.Request, params apigen.ListPoliciesParams) {
+	ctx := r.Context()
+	policies, paginator, err := c.Auth.ListPolicies(ctx, &model.PaginationParams{
+		After:  swag.StringValue((*string)(params.After)),
+		Prefix: swag.StringValue((*string)(params.Prefix)),
+		Amount: paginationAmount(params.Amount),
+	})
+	if c.handleAPIError(w, err) {
+		return
+	}
+	response := apigen.PolicyList{
+		Results: make([]apigen.Policy, 0, len(policies)),
+		Pagination: apigen.Pagination{
+			HasMore:    paginator.NextPageToken != "",
+			NextOffset: paginator.NextPageToken,
+			Results:    paginator.Amount,
+		},
+	}
+	for _, p := range policies {
+		response.Results = append(response.Results, serializePolicy(p))
+	}
+	writeResponse(w, http.StatusOK, response)
 }
 
 func (c *Controller) CreatePolicy(w http.ResponseWriter, r *http.Request, body apigen.CreatePolicyJSONRequestBody) {
