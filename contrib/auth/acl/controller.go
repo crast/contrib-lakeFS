@@ -205,13 +205,13 @@ func (c *Controller) ListGroupPolicies(w http.ResponseWriter, r *http.Request, g
 	writeResponse(w, http.StatusOK, response)
 }
 
-func (c *Controller) DetachPolicyFromGroup(w http.ResponseWriter, r *http.Request, groupId string, policyId string) {
+func (c *Controller) DetachPolicyFromGroup(w http.ResponseWriter, r *http.Request, groupID string, policyID string) {
 	ctx := r.Context()
-	err := c.Auth.DetachPolicyFromGroup(ctx, policyId, groupId)
+	err := c.Auth.DetachPolicyFromGroup(ctx, policyID, groupID)
 	if c.handleAPIError(w, err) {
 		return
 	}
-	writeError(w, http.StatusNoContent, "Not implemented")
+	writeResponse(w, http.StatusNoContent, nil)
 }
 
 func (c *Controller) AttachPolicyToGroup(w http.ResponseWriter, r *http.Request, groupID, policyID string) {
@@ -276,8 +276,17 @@ func (c *Controller) CreatePolicy(w http.ResponseWriter, r *http.Request, body a
 	writeResponse(w, http.StatusCreated, serializePolicy(p))
 }
 
-func (c *Controller) DeletePolicy(w http.ResponseWriter, _ *http.Request, _ string) {
-	writeError(w, http.StatusNotImplemented, "Not implemented")
+func (c *Controller) DeletePolicy(w http.ResponseWriter, r *http.Request, policyID string) {
+	ctx := r.Context()
+	err := c.Auth.DeletePolicy(ctx, policyID)
+	if errors.Is(err, auth.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "policy not found")
+		return
+	}
+	if c.handleAPIError(w, err) {
+		return
+	}
+	writeResponse(w, http.StatusNoContent, nil)
 }
 
 func (c *Controller) GetPolicy(w http.ResponseWriter, r *http.Request, policyID string) {
@@ -616,12 +625,22 @@ func serializePolicy(p *model.Policy) apigen.Policy {
 	}
 }
 
-func (c *Controller) DetachPolicyFromUser(w http.ResponseWriter, _ *http.Request, _, _ string) {
-	writeError(w, http.StatusNotImplemented, "Not implemented")
+func (c *Controller) DetachPolicyFromUser(w http.ResponseWriter, r *http.Request, userID, policyID string) {
+	ctx := r.Context()
+	err := c.Auth.DetachPolicyFromUser(ctx, policyID, userID)
+	if c.handleAPIError(w, err) {
+		return
+	}
+	writeResponse(w, http.StatusNoContent, nil)
 }
 
-func (c *Controller) AttachPolicyToUser(w http.ResponseWriter, _ *http.Request, _, _ string) {
-	writeError(w, http.StatusNotImplemented, "Not implemented")
+func (c *Controller) AttachPolicyToUser(w http.ResponseWriter, r *http.Request, userID, policyID string) {
+	ctx := r.Context()
+	err := c.Auth.AttachPolicyToUser(ctx, policyID, userID)
+	if c.handleAPIError(w, err) {
+		return
+	}
+	writeResponse(w, http.StatusCreated, nil)
 }
 
 func (c *Controller) GetVersion(w http.ResponseWriter, _ *http.Request) {
